@@ -394,7 +394,7 @@ EML is the ABAP language for programmatically interacting with RAP BOs. Key oper
 - Always use `strict ( 2 );` for new BOs
 - Prefer `%tky` over `%key` for future-proof code (handles draft/late numbering transitions)
 - Always fill `%cid` in create operations even if not referenced later
-- Use `IN LOCAL MODE` in handler methods to bypass feature controls and authorization checks
+- Use `IN LOCAL MODE` for internal operations inside behavior handlers only. It bypasses feature controls and authorization checks, so enforce user authorization at the request boundary and never use local mode for user-originated EML without an explicit check.
 - Implement validations for data consistency checks, determinations for calculated fields
 - Keep handler methods focused; use ABP auxiliary classes for shared logic
 - For managed BOs, only implement handler methods for non-standard operations

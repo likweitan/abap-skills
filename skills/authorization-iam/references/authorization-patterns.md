@@ -115,28 +115,45 @@ METHOD get_instance_authorizations.
     RESULT DATA(lt_travels).
 
   LOOP AT lt_travels INTO DATA(ls_travel).
-    DATA(lo_auth) = cl_abap_authorization=>check_authorization(
-      authorization_object = 'Z_MY_AUTH'
-      authorizations       = VALUE #(
-        ( field = 'ZCARR' value = ls_travel-carrier_id )
-        ( field = 'ACTVT' value = COND #(
-            WHEN requested_authorizations-%update = if_abap_behv=>mk-on
-              THEN '02'
-            WHEN requested_authorizations-%delete = if_abap_behv=>mk-on
-              THEN '06'
-            ELSE '03' ) )
-      ) ).
+    DATA(lv_update_authorized) = abap_false.
+    DATA(lv_delete_authorized) = abap_false.
+
+    IF requested_authorizations-%update = if_abap_behv=>mk-on.
+      DATA(lo_update_auth) = cl_abap_authorization=>check_authorization(
+        authorization_object = 'Z_MY_AUTH'
+        authorizations       = VALUE #(
+          ( field = 'ZCARR' value = ls_travel-carrier_id )
+          ( field = 'ACTVT' value = '02' ) ) ).
+      lv_update_authorized = lo_update_auth->is_authorized( ).
+    ENDIF.
+
+    IF requested_authorizations-%delete = if_abap_behv=>mk-on.
+      DATA(lo_delete_auth) = cl_abap_authorization=>check_authorization(
+        authorization_object = 'Z_MY_AUTH'
+        authorizations       = VALUE #(
+          ( field = 'ZCARR' value = ls_travel-carrier_id )
+          ( field = 'ACTVT' value = '06' ) ) ).
+      lv_delete_authorized = lo_delete_auth->is_authorized( ).
+    ENDIF.
 
     APPEND VALUE #(
       %tky = ls_travel-%tky
-      %update = COND #( WHEN lo_auth->is_authorized( ) THEN if_abap_behv=>auth-allowed
-                        ELSE if_abap_behv=>auth-unauthorized )
-      %delete = COND #( WHEN lo_auth->is_authorized( ) THEN if_abap_behv=>auth-allowed
-                        ELSE if_abap_behv=>auth-unauthorized )
+      %update = COND #(
+        WHEN requested_authorizations-%update = if_abap_behv=>mk-on
+          AND lv_update_authorized = abap_true THEN if_abap_behv=>auth-allowed
+        WHEN requested_authorizations-%update = if_abap_behv=>mk-on
+          THEN if_abap_behv=>auth-unauthorized )
+      %delete = COND #(
+        WHEN requested_authorizations-%delete = if_abap_behv=>mk-on
+          AND lv_delete_authorized = abap_true THEN if_abap_behv=>auth-allowed
+        WHEN requested_authorizations-%delete = if_abap_behv=>mk-on
+          THEN if_abap_behv=>auth-unauthorized )
     ) TO result.
   ENDLOOP.
 ENDMETHOD.
 ```
+
+Check each requested operation independently. For instance authorization, base checks on the persisted instance state; if an update changes an authorization-relevant field, add a precheck for the proposed value.
 
 ### Pattern 2: Global Authorization
 ```abap
@@ -289,7 +306,7 @@ ENDIF.
 - Use connection pooling for authorization checks
 - Batch authorization checks for multiple objects
 - Consider authorization checks in database layer (CDS DCL)
-- Use `PRIVILEGED ACCESS` sparingly in background jobs
+- Use `PRIVILEGED ACCESS` only after an independent authorization check; it bypasses DCL
 
 ### Common Performance Issues
 - Authorization checks in tight loops

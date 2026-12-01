@@ -148,10 +148,10 @@ INTO TABLE @DATA(lt_except).
 
 ### PRIVILEGED ACCESS
 
-Bypasses CDS access control (DCL) — use with care:
+Bypasses CDS access control (DCL) entirely. Use only in trusted backend code after an independent authorization check; never rely on DCL to protect rows returned by this query. For user-facing access, prefer a DCL-protected query.
 
 ```abap
-"Skips access control defined in CDS DCL
+"Run only after an explicit authorization check
 SELECT FROM zi_travel
   FIELDS travel_id, description
   WHERE status = 'O'
